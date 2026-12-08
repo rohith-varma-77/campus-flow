@@ -458,6 +458,27 @@ environment, and mount persistent storage for `server/data` and `server/uploads`
 Typical hosts: Render, Railway, Fly.io or a small VPS. For any multi-instance deployment, move the
 SQLite file to a single persistent volume or migrate to Postgres/Supabase.
 
+### Deploying the SPA to Vercel
+
+Vercel can host the React client, but not this backend as-is. Vercel Functions run on a read-only,
+ephemeral filesystem, so the SQLite database and private print uploads would be lost between
+invocations, and the SSE stream is cut when the function times out. Keep the Express API on a
+persistent Node host (Render, Railway, Fly.io) and deploy only `client/` to Vercel:
+
+1. Deploy the server first with a persistent disk mounted at `/var/data`.
+   Set `DATA_DIR=/var/data/data`, `UPLOAD_DIR=/var/data/uploads`, a strong `JWT_SECRET`, and
+   `CLIENT_ORIGIN=https://your-app.vercel.app` (no trailing slash).
+2. In Vercel, import the repo with **Root Directory** `client`, framework **Vite**, build
+   `npm run build`, output `dist`. `client/vercel.json` supplies the SPA fallback rewrite.
+3. Add the build-time variable `VITE_API_URL=https://your-api-host/api` (include `/api`) and
+   redeploy — Vite inlines it at build time.
+4. If you use Vercel preview domains, add each origin to `CLIENT_ORIGIN` or use the production
+   domain only; the API rejects unknown origins by CORS.
+
+The same applies to the root `vercel.json`: deploying the repo root builds both services, but the
+API still runs as a stateless serverless function, so demo data and uploaded PDFs would not survive.
+Use it only after moving storage to Postgres and private object storage.
+
 ---
 
 ## Moving to Supabase (optional)
@@ -498,3 +519,4 @@ These are deliberate and labelled in the UI:
 Everything else — authentication, RBAC, capacity, pricing, persistence, downloads, deletion and
 status transitions — is enforced by the API and survives restarts.
 "# campus-flow" 
+"# campus-flow-" 
